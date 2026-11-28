@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Robotic Arm Controller</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #eeeeee;
+            padding: 20px;
+        }
+
+        .control {
+            background: white;
+            padding: 20px;
+            margin: 15px auto;
+            border-radius: 12px;
+            max-width: 400px;
+        }
+
+        input {
+            width: 100%;
+            margin: 15px 0;
+        }
+
+        #status {
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>IoT Robotic Arm Controller</h2>
+
+    <div class="control">
+        <h3>Servo Motor</h3>
+
+        <p>Angle: <span id="angle">90</span>°</p>
+
+        <input
+            type="range"
+            id="servoSlider"
+            min="0"
+            max="180"
+            value="90"
+            disabled
+            oninput="updateAngle(this.value)"
+            onchange="sendAngle(this.value)"
+        >
+
+        <p id="status">Connecting to MQTT...</p>
+    </div>
+
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+    <script>
+        // MQTT broker connection
+        const broker = "wss://broker.hivemq.com:8884/mqtt";
+
+        // Use exactly the same topic in your ESP32 code
+        const topic = "roboticarm/leoarm-9f4c2d81a7b64e3e/servo";
+
+        const statusText = document.getElementById("status");
+        const slider = document.getElementById("servoSlider");
+
+        const client = mqtt.connect(broker, {
+            clientId: "WebController_" + Math.random().toString(16).slice(2),
+            clean: true,
+            connectTimeout: 10000,
+            reconnectPeriod: 2000
+        });
+
+        client.on("connect", function () {
+            statusText.innerText = "Connected! Ready to control.";
+            slider.disabled = false;
+        });
+
+        client.on("reconnect", function () {
+            statusText.innerText = "Reconnecting...";
+            slider.disabled = true;
+        });
+
+        client.on("offline", function () {
+            statusText.innerText = "Offline. Check your connection.";
+            slider.disabled = true;
+        });
+
+        client.on("error", function (error) {
+            statusText.innerText = "MQTT connection error.";
+            console.log(error);
+        });
+
+        function updateAngle(value) {
+            document.getElementById("angle").innerText = value;
+        }
+
+        function sendAngle(value) {
+            if (!client.connected) {
+                statusText.innerText = "Not connected to MQTT.";
+                return;
+            }
+
+            client.publish(topic, String(value), {
+                qos: 0,
+                retain: false
+            });
+
+            statusText.innerText = "Command sent: " + value + "°";
+        }
+    </script>
+
+</body>
+</html>
